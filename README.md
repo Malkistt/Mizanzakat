@@ -92,7 +92,7 @@ Pastikan perangkat Anda telah terinstal **Python 3.11 atau versi lebih baru** da
 
 ```bash
 git clone https://github.com/Malkistt/Mizanzakat.git
-cd mizanzakat
+cd Mizanzakat
 ```
 
 ### Langkah 2: Buat & Aktifkan Virtual Environment (`venv`)
