@@ -73,17 +73,15 @@ def evaluate_fairness(
             "fpr": round(fpr, 4),
         }
 
-    # Hitung Disparate Impact khusus antara monitored_group / reference_group
-    if reference_group and monitored_group and reference_group in group_breakdown and monitored_group in group_breakdown:
-        r_ref = group_breakdown[reference_group]["selection_rate"]
-        r_mon = group_breakdown[monitored_group]["selection_rate"]
-        disparate_impact = round(r_mon / r_ref, 4) if r_ref > 0 else 0.0
-    else:
-        disparate_impact = round(dp_ratio, 4)
+    # Sesuai Bab 3.4 Proposal: Disparate Impact Ratio = min(selection_rate) / max(selection_rate)
+    rates = [v["selection_rate"] for v in group_breakdown.values()]
+    min_rate = min(rates) if rates else 0.0
+    max_rate = max(rates) if rates else 0.0
+    disparate_impact = round(min_rate / max_rate, 4) if max_rate > 0 else 0.0
 
     tpr_diff = round(float(max(tprs) - min(tprs)), 4) if tprs else 0.0
     fpr_diff = round(float(max(fprs) - min(fprs)), 4) if fprs else 0.0
-    is_biased = dp_diff > 0.10 or eo_diff > 0.10
+    is_biased = dp_diff > 0.10 or eo_diff > 0.10 or disparate_impact < 0.80
 
     return {
         "accuracy": round(acc, 4),
@@ -93,6 +91,8 @@ def evaluate_fairness(
         "demographic_parity_diff": round(dp_diff, 4),
         "demographic_parity_ratio": round(dp_ratio, 4),
         "disparate_impact": disparate_impact,
+        "min_selection_rate": round(min_rate, 4),
+        "max_selection_rate": round(max_rate, 4),
         "equalized_odds_diff": round(eo_diff, 4),
         "tpr_diff": tpr_diff,
         "fpr_diff": fpr_diff,

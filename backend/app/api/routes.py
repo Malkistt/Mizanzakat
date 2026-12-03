@@ -23,9 +23,11 @@ router = APIRouter(prefix="/api", tags=["Audit & Mitigasi Bias Zakat"])
 
 ACTIVE_MODELS = {
     "baseline": None,
-    "preprocessor": None,
-    "debiased": None,
-    "mitigation_method": "reweighing",
+    "preprocessor_rw": None,
+    "debiased_rw": None,
+    "preprocessor_eg": None,
+    "debiased_eg": None,
+    "recommended_method": "reweighing",
 }
 
 REQUIRED_COLUMNS = set(NUMERIC_FEATURES + CATEGORICAL_FEATURES + [TARGET_COL])
@@ -44,7 +46,7 @@ def train_without_sensitive_model(X_train, y_train, sensitive_col):
     prep = ColumnTransformer(
         transformers=[
             ("num", StandardScaler(), num_cols),
-            ("cat", OneHotEncoder(handle_unknown="ignore"), cat_cols),
+            ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), cat_cols),
         ]
     )
     model = Pipeline(
@@ -61,7 +63,6 @@ def train_without_sensitive_model(X_train, y_train, sensitive_col):
 async def audit_and_mitigate(
     file: UploadFile = File(...),
     sensitive_col: str = Form("lokasi"),
-    mitigation_method: str = Form("reweighing"),
     constraint_type: str = Form("demographic_parity"),
 ):
     filename = file.filename.lower()
@@ -97,7 +98,6 @@ async def audit_and_mitigate(
 
     raw_rows = int(len(df))
 
-    # Konversi otomatis label teks ("Layak" / "Tidak Layak") menjadi 1 / 0 (mendukung Pandas StringDtype & object)
     if not pd.api.types.is_numeric_dtype(df[TARGET_COL]):
         df[TARGET_COL] = (
             df[TARGET_COL]
@@ -116,7 +116,6 @@ async def audit_and_mitigate(
             status_code=400, detail="Jumlah baris data valid terlalu sedikit (minimal 20)."
         )
 
-    # Tentukan kelompok acuan (reference_group) & dipantau (monitored_group)
     group_counts_series = df[sensitive_col].astype(str).value_counts()
     group_counts = {str(k): int(v) for k, v in group_counts_series.items()}
     groups_sorted = list(group_counts.keys())
@@ -139,20 +138,33 @@ async def audit_and_mitigate(
         y_test, y_pred_before, s_test, reference_group, monitored_group
     )
 
-    # 3. Mitigasi bias & evaluasi ulang
-    preprocessor, debiased_model, mitigation_details = train_debiased_model(
+    # 3A. Eksperimen 1 (Terpisah): Reweighing (Pre-processing)
+    prep_rw, model_rw, details_rw = train_debiased_model(
         X_train,
         y_train,
         s_train,
-        mitigation_method=mitigation_method,
+        mitigation_method="reweighing",
         constraint_type=constraint_type,
     )
-    y_pred_after = predict_debiased(preprocessor, debiased_model, X_test)
-    after_metrics = evaluate_fairness(
-        y_test, y_pred_after, s_test, reference_group, monitored_group
+    y_pred_rw = predict_debiased(prep_rw, model_rw, X_test)
+    rw_metrics = evaluate_fairness(
+        y_test, y_pred_rw, s_test, reference_group, monitored_group
     )
 
-    # 4. Model pembanding tanpa atribut sensitif ("Fairness through unawareness")
+    # 3B. Eksperimen 2 (Terpisah): Exponentiated Gradient (In-processing)
+    prep_eg, model_eg, details_eg = train_debiased_model(
+        X_train,
+        y_train,
+        s_train,
+        mitigation_method="exponentiated_gradient",
+        constraint_type=constraint_type,
+    )
+    y_pred_eg = predict_debiased(prep_eg, model_eg, X_test)
+    eg_metrics = evaluate_fairness(
+        y_test, y_pred_eg, s_test, reference_group, monitored_group
+    )
+
+    # 4. Model pembanding tanpa atribut sensitif
     nosens_model, nosens_cols = train_without_sensitive_model(
         X_train, y_train, sensitive_col
     )
@@ -161,10 +173,34 @@ async def audit_and_mitigate(
         y_test, y_pred_nosens, s_test, reference_group, monitored_group
     )
 
+    # Penentuan rekomendasi otomatis sesuai Flowchart Gambar 1 Proposal
+    candidates = [
+        ("reweighing", rw_metrics),
+        ("exponentiated_gradient", eg_metrics),
+    ]
+    valid_candidates = [
+        (name, m)
+        for name, m in candidates
+        if (m["demographic_parity_diff"] < before_metrics["demographic_parity_diff"]
+            or m["equalized_odds_diff"] < before_metrics["equalized_odds_diff"]
+            or m["disparate_impact"] > before_metrics["disparate_impact"])
+        and (before_metrics["accuracy"] - m["accuracy"] <= 0.10)
+    ]
+    if valid_candidates:
+        # Pilih yang memiliki DP diff + EO diff terkecil
+        best_method, _ = min(
+            valid_candidates,
+            key=lambda item: item[1]["demographic_parity_diff"] + item[1]["equalized_odds_diff"],
+        )
+    else:
+        best_method = "baseline"
+
     ACTIVE_MODELS["baseline"] = baseline_model
-    ACTIVE_MODELS["preprocessor"] = preprocessor
-    ACTIVE_MODELS["debiased"] = debiased_model
-    ACTIVE_MODELS["mitigation_method"] = mitigation_method
+    ACTIVE_MODELS["preprocessor_rw"] = prep_rw
+    ACTIVE_MODELS["debiased_rw"] = model_rw
+    ACTIVE_MODELS["preprocessor_eg"] = prep_eg
+    ACTIVE_MODELS["debiased_eg"] = model_eg
+    ACTIVE_MODELS["recommended_method"] = best_method
 
     categories = {
         col: sorted(df[col].astype(str).unique().tolist())
@@ -188,19 +224,35 @@ async def audit_and_mitigate(
             "monitored_group": monitored_group,
             "group_counts": group_counts,
             "categories": categories,
-            "mitigation_method": mitigation_method,
             "constraint_type": constraint_type,
+            "recommended_method": best_method,
         },
-        "mitigation_details": mitigation_details,
+        "mitigation_details": {
+            "reweighing": details_rw["reweighing"],
+            "eg_active_predictors": details_eg["eg_active_predictors"],
+        },
         "before_mitigation": before_metrics,
-        "after_mitigation": after_metrics,
+        "after_reweighing": rw_metrics,
+        "after_eg": eg_metrics,
         "without_sensitive": without_sensitive_metrics,
     }
 
 
+def _predict_with_model(preprocessor, model, input_df):
+    X_trans = preprocessor.transform(input_df)
+    pred = int(model.predict(X_trans)[0])
+    if hasattr(model, "predict_proba"):
+        prob = float(model.predict_proba(X_trans)[0][1])
+    elif hasattr(model, "_pmf_predict"):
+        prob = float(model._pmf_predict(X_trans)[0][1])
+    else:
+        prob = float(pred)
+    return ("Layak" if pred == 1 else "Tidak Layak"), round(prob, 4), pred
+
+
 @router.post("/predict-single")
 def predict_single_mustahik(data: MustahikInput):
-    if ACTIVE_MODELS["baseline"] is None or ACTIVE_MODELS["debiased"] is None:
+    if ACTIVE_MODELS["baseline"] is None or ACTIVE_MODELS["debiased_rw"] is None:
         raise HTTPException(
             status_code=400,
             detail="Belum ada model yang dilatih. Unggah dataset terlebih dahulu.",
@@ -208,28 +260,27 @@ def predict_single_mustahik(data: MustahikInput):
 
     input_df = pd.DataFrame([data.model_dump()])
 
-    pred_before = int(ACTIVE_MODELS["baseline"].predict(input_df)[0])
-    prob_before = float(ACTIVE_MODELS["baseline"].predict_proba(input_df)[0][1])
+    pred_before_int = int(ACTIVE_MODELS["baseline"].predict(input_df)[0])
+    prob_before = round(float(ACTIVE_MODELS["baseline"].predict_proba(input_df)[0][1]), 4)
+    label_before = "Layak" if pred_before_int == 1 else "Tidak Layak"
 
-    X_trans = ACTIVE_MODELS["preprocessor"].transform(input_df)
-    debiased_model = ACTIVE_MODELS["debiased"]
-    pred_after = int(debiased_model.predict(X_trans)[0])
-
-    if hasattr(debiased_model, "predict_proba"):
-        prob_after = float(debiased_model.predict_proba(X_trans)[0][1])
-    elif hasattr(debiased_model, "_pmf_predict"):
-        prob_after = float(debiased_model._pmf_predict(X_trans)[0][1])
-    else:
-        prob_after = float(pred_after)
+    label_rw, prob_rw, pred_rw_int = _predict_with_model(
+        ACTIVE_MODELS["preprocessor_rw"], ACTIVE_MODELS["debiased_rw"], input_df
+    )
+    label_eg, prob_eg, pred_eg_int = _predict_with_model(
+        ACTIVE_MODELS["preprocessor_eg"], ACTIVE_MODELS["debiased_eg"], input_df
+    )
 
     return {
         "status": "success",
         "input": data.model_dump(),
-        "prediction_before_mitigation": "Layak" if pred_before == 1 else "Tidak Layak",
-        "probability_before_mitigation": round(prob_before, 4),
-        "prediction_after_mitigation": "Layak" if pred_after == 1 else "Tidak Layak",
-        "probability_after_mitigation": round(prob_after, 4),
-        "decision_changed": pred_before != pred_after,
+        "prediction_before_mitigation": label_before,
+        "probability_before_mitigation": prob_before,
+        "prediction_after_reweighing": label_rw,
+        "probability_after_reweighing": prob_rw,
+        "prediction_after_eg": label_eg,
+        "probability_after_eg": prob_eg,
+        "decision_changed": (pred_before_int != pred_rw_int) or (pred_before_int != pred_eg_int),
     }
 
 
