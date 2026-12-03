@@ -58,7 +58,7 @@ Sistem dibagi menjadi empat lapisan terpisah (*decoupled architecture*) agar pro
 | **`scikit-learn`** | `1.9.1` | Penskalaan fitur (`StandardScaler`), *encoding* (`OneHotEncoder`), dan model klasifikasi dasar (`LogisticRegression`). |
 | **`fairlearn`** | `0.15.0` | Penghitungan metrik audit keadilan (*Demographic Parity*, *Equalized Odds*, *Disparate Impact*) dan algoritma mitigasi *Exponentiated Gradient*. |
 | **`scipy`** | `1.18.1` | Komputasi optimasi matematis pendukung pustaka *scikit-learn* dan *fairlearn*. |
-| **`openpyxl`** | *(opsional/wajib untuk `.xlsx`)* | *Engine* pembacaan berkas dataset berformat Microsoft Excel (`.xlsx`). |
+| **`openpyxl`** | *(untuk `.xlsx`)* | *Engine* pembacaan berkas dataset berformat Microsoft Excel (`.xlsx`). |
 
 ## 2. Struktur Direktori Proyek
 
