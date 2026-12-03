@@ -4,9 +4,8 @@
 
 Proyek ini dikembangkan untuk memenuhi Tugas Besar **Topik B (Sistem Audit dan Mitigasi Bias Algoritma)** pada Mata Kuliah **ICT dan Islam**, Program Studi Teknik Informatika, UIN Sunan Gunung Djati Bandung.
 
----
-
 ## 📋 Daftar Isi
+
 1. [Arsitektur Sistem & Dependensi](#1-arsitektur-sistem--dependensi)
 2. [Struktur Direktori Proyek](#2-struktur-direktori-proyek)
 3. [Prasyarat & Instruksi Instalasi](#3-prasyarat--instruksi-instalasi)
@@ -14,8 +13,6 @@ Proyek ini dikembangkan untuk memenuhi Tugas Besar **Topik B (Sistem Audit dan M
 5. [Alur Metodologi Audit & Debiasing](#5-alur-metodologi-audit--debiasing)
 6. [Dokumentasi API (REST Endpoints)](#6-dokumentasi-api-rest-endpoints)
 7. [Tim Pengembang & Pembagian Peran](#7-tim-pengembang--pembagian-peran)
-
----
 
 ## 1. Arsitektur Sistem & Dependensi
 
@@ -48,19 +45,20 @@ Sistem dibagi menjadi empat lapisan terpisah (*decoupled architecture*) agar pro
 +-------------------------------------------------------------------+
 ```
 
-### Dependensi Utama (`requirements.txt`)
-| Paket / Pustaka | Peran dalam Sistem |
-| :--- | :--- |
-| **`fastapi`** | Kerangka kerja utama penyedia *RESTful API* dan dokumentasi interaktif (`/docs`). |
-| **`uvicorn`** | Server ASGI untuk menjalankan aplikasi FastAPI secara lokal maupun produksi. |
-| **`pydantic`** | Validasi skema dan tipe data masukan pada *endpoint* simulasi individu. |
-| **`python-multipart`** | Menangani unggahan berkas dataset (`multipart/form-data`). |
-| **`pandas` & `numpy`** | Pembacaan berkas tabel, pembersihan data, dan manipulasi matriks numerik. |
-| **`openpyxl`** | *Engine* pembacaan berkas dataset berformat Microsoft Excel (`.xlsx`). |
-| **`scikit-learn`** | Penskalaan fitur (`StandardScaler`), *encoding* (`OneHotEncoder`), dan model klasifikasi dasar (`LogisticRegression`). |
-| **`fairlearn`** | Penghitungan metrik audit keadilan (*Demographic Parity*, *Equalized Odds*, *Disparate Impact*) dan algoritma mitigasi *Exponentiated Gradient*. |
+### Dependensi Utama (`backend/requirements.txt`)
 
----
+| Paket / Pustaka | Versi Teruji | Peran dalam Sistem |
+| :--- | :--- | :--- |
+| **`fastapi`** | `0.165.0` | Kerangka kerja utama penyedia *RESTful API* dan dokumentasi interaktif (`/docs`). |
+| **`uvicorn`** | `0.54.0` | Server ASGI untuk menjalankan aplikasi FastAPI secara lokal maupun produksi. |
+| **`pydantic`** | `2.14.4` | Validasi skema dan tipe data masukan pada *endpoint* simulasi individu. |
+| **`python-multipart`** | `0.0.34` | Menangani unggahan berkas dataset (`multipart/form-data`). |
+| **`pandas`** | `3.1.1` | Pembacaan berkas tabel, pembersihan data, dan konversi label target. |
+| **`numpy`** | `2.5.5` | Komputasi array numerik untuk pembobotan sampel dan metrik evaluasi. |
+| **`scikit-learn`** | `1.9.1` | Penskalaan fitur (`StandardScaler`), *encoding* (`OneHotEncoder`), dan model klasifikasi dasar (`LogisticRegression`). |
+| **`fairlearn`** | `0.15.0` | Penghitungan metrik audit keadilan (*Demographic Parity*, *Equalized Odds*, *Disparate Impact*) dan algoritma mitigasi *Exponentiated Gradient*. |
+| **`scipy`** | `1.18.1` | Komputasi optimasi matematis pendukung pustaka *scikit-learn* dan *fairlearn*. |
+| **`openpyxl`** | *(opsional/wajib untuk `.xlsx`)* | *Engine* pembacaan berkas dataset berformat Microsoft Excel (`.xlsx`). |
 
 ## 2. Struktur Direktori Proyek
 
@@ -86,19 +84,19 @@ mizanzakat/
 └── README.md                      # Dokumentasi proyek
 ```
 
----
-
 ## 3. Prasyarat & Instruksi Instalasi
 
-Pastikan perangkat Anda telah terinstal **Python 3.10 atau versi lebih baru** dan **Git**.
+Pastikan perangkat Anda telah terinstal **Python 3.11 atau versi lebih baru** dan **Git**.
 
 ### Langkah 1: Kloning Repositori
+
 ```bash
-git clone https://github.com/username/mizanzakat.git
+git clone https://github.com/Malkistt/Mizanzakat.git
 cd mizanzakat
 ```
 
 ### Langkah 2: Buat & Aktifkan Virtual Environment (`venv`)
+
 Masuk ke direktori `backend`, lalu buat lingkungan virtual Python agar dependensi terisolasi:
 
 ```bash
@@ -107,6 +105,7 @@ python -m venv venv
 ```
 
 Aktifkan *virtual environment*:
+
 * **Windows (PowerShell / CMD):**
   ```powershell
   venv\Scripts\activate
@@ -116,14 +115,17 @@ Aktifkan *virtual environment*:
   source venv/bin/activate
   ```
 
-### Langkah 3: Instal Seluruh Dependensi
+### Langkah 3: Instal Dependensi dari `requirements.txt`
+
+Instal seluruh paket yang terdaftar pada `requirements.txt` beserta `openpyxl` untuk dukungan pembacaan berkas Excel (`.xlsx`):
+
 ```bash
 pip install --upgrade pip
-pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scikit-learn fairlearn
+pip install -r requirements.txt
+pip install openpyxl
 ```
-*(Atau jalankan `pip install -r requirements.txt` jika berkas sudah tersedia di dalam folder `backend`)*.
 
----
+*(Catatan: Anda juga dapat menambahkan baris `openpyxl` ke dalam `backend/requirements.txt` agar terinstal otomatis dalam satu perintah).*
 
 ## 4. Cara Menjalankan Aplikasi
 
@@ -135,8 +137,6 @@ pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scik
 3. Buka peramban (*browser*) dan akses alamat berikut:
    * **Antarmuka Web Mizanzakat:** `http://127.0.0.1:8000`
    * **Dokumentasi Interaktif API (Swagger UI):** `http://127.0.0.1:8000/docs`
-
----
 
 ## 5. Alur Metodologi Audit & Debiasing
 
@@ -155,11 +155,10 @@ pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scik
 5. **Evaluasi & Keputusan Amil:**
    Kedua hasil mitigasi dibandingkan terhadap model awal pada data uji yang identik. Sistem memberikan rekomendasi model terbaik sebagai alat bantu pertimbangan, sementara penetapan akhir mustahik tetap berada di tangan amil zakat.
 
----
-
 ## 6. Dokumentasi API (REST Endpoints)
 
 ### 6.1. Pemeriksaan Status Server
+
 * **Endpoint:** `GET /api/health`
 * **Deskripsi:** Memastikan layanan backend FastAPI aktif dan siap menerima permintaan.
 * **Contoh Respons (`200 OK`):**
@@ -172,12 +171,14 @@ pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scik
   ```
 
 ### 6.2. Audit & Mitigasi Bias Dataset
+
 * **Endpoint:** `POST /api/audit-mitigate`
 * **Content-Type:** `multipart/form-data`
 * **Parameter Form:**
+
   | Parameter | Tipe | Wajib | Default | Keterangan |
-  | :--- | :--- | :---: | :--- | :--- |
-  | `file` | `File` | Ya | - | Berkas dataset `.csv` atau `.xlsx`. |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `file` | `File` | Ya | `-` | Berkas dataset `.csv` atau `.xlsx`. |
   | `sensitive_col` | `string` | Tidak | `"lokasi"` | Kolom atribut sensitif (`lokasi`, `pekerjaan`, `kondisi_rumah`). |
   | `constraint_type` | `string` | Tidak | `"demographic_parity"` | Batasan keadilan untuk *Exponentiated Gradient* (`demographic_parity` atau `equalized_odds`). |
 
@@ -222,6 +223,7 @@ pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scik
   ```
 
 ### 6.3. Simulasi Prediksi Individu
+
 * **Endpoint:** `POST /api/predict-single`
 * **Content-Type:** `application/json`
 * **Deskripsi:** Menguji satu profil calon mustahik secara bersamaan pada model *Baseline*, *Reweighing*, dan *Exponentiated Gradient* yang aktif di memori server.
@@ -257,10 +259,9 @@ pip install fastapi uvicorn pydantic python-multipart pandas numpy openpyxl scik
   ```
 
 ### 6.4. Unduh Dataset Contoh
+
 * **Endpoint:** `GET /api/sample-dataset`
 * **Deskripsi:** Mengunduh berkas simulasi `sample_mustahik_zakat.csv` untuk keperluan pengujian cepat.
-
----
 
 ## 7. Tim Pengembang & Pembagian Peran
 
