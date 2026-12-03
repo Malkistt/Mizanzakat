@@ -5,21 +5,45 @@ from fairlearn.reductions import ExponentiatedGradient, DemographicParity, Equal
 from app.ml.classifier import build_preprocessor
 
 
-def compute_reweighing_weights(y_train: pd.Series, sensitive_train: pd.Series) -> np.ndarray:
-    """Menghitung bobot sampel (Reweighing - Pre-processing) agar proporsi antar kelompok setara."""
-    df_w = pd.DataFrame({"y": y_train.values, "a": sensitive_train.values})
-    weights = np.ones(len(df_w))
+def compute_reweighing_details(y_train: pd.Series, sensitive_train: pd.Series):
+    """Menghitung bobot sampel Reweighing sekaligus rincian tabel untuk frontend."""
+    df_w = pd.DataFrame(
+        {"y": y_train.astype(int).values, "a": sensitive_train.astype(str).values}
+    )
+    n_total = len(df_w)
+    weights = np.ones(n_total)
+    groups = sorted(df_w["a"].unique().tolist())
+    weight_rows = []
 
-    for a_val in df_w["a"].unique():
-        for y_val in df_w["y"].unique():
+    for a_val in groups:
+        n_g = int((df_w["a"] == a_val).sum())
+        p_a = n_g / n_total
+        for y_val in [0, 1]:
+            n_y = int((df_w["y"] == y_val).sum())
+            p_y = n_y / n_total
             mask = (df_w["a"] == a_val) & (df_w["y"] == y_val)
-            p_a = (df_w["a"] == a_val).mean()
-            p_y = (df_w["y"] == y_val).mean()
-            p_ay = mask.mean()
+            n_gy = int(mask.sum())
+            p_ay = n_gy / n_total
+            w_val = float((p_a * p_y) / p_ay) if p_ay > 0 else 1.0
             if p_ay > 0:
-                weights[mask] = (p_a * p_y) / p_ay
+                weights[mask] = w_val
+            weight_rows.append(
+                {
+                    "group": a_val,
+                    "label": int(y_val),
+                    "group_count": n_g,
+                    "label_count": n_y,
+                    "cell_count": n_gy,
+                    "weight": round(w_val, 4),
+                }
+            )
 
-    return weights
+    details = {
+        "n_train": int(n_total),
+        "groups": groups,
+        "weights": weight_rows,
+    }
+    return weights, details
 
 
 def train_debiased_model(
@@ -33,12 +57,16 @@ def train_debiased_model(
     X_train_transformed = preprocessor.fit_transform(X_train)
     base_estimator = LogisticRegression(max_iter=1000, random_state=42)
 
-    if mitigation_method == "reweighing":
-        sample_weights = compute_reweighing_weights(y_train, sensitive_train)
-        base_estimator.fit(X_train_transformed, y_train, sample_weight=sample_weights)
-        return preprocessor, base_estimator
+    sample_weights, rw_details = compute_reweighing_details(y_train, sensitive_train)
+    mitigation_details = {
+        "reweighing": rw_details,
+        "eg_active_predictors": 0,
+    }
 
-    # Default alternatif: Exponentiated Gradient (In-processing)
+    if mitigation_method == "reweighing":
+        base_estimator.fit(X_train_transformed, y_train, sample_weight=sample_weights)
+        return preprocessor, base_estimator, mitigation_details
+
     if constraint_type == "equalized_odds":
         constraint = EqualizedOdds(difference_bound=0.05)
     else:
@@ -50,7 +78,10 @@ def train_debiased_model(
         eps=0.02,
     )
     mitigator.fit(X_train_transformed, y_train, sensitive_features=sensitive_train)
-    return preprocessor, mitigator
+    if hasattr(mitigator, "predictors_"):
+        mitigation_details["eg_active_predictors"] = int(len(mitigator.predictors_))
+
+    return preprocessor, mitigator, mitigation_details
 
 
 def predict_debiased(preprocessor, mitigator, X: pd.DataFrame):
