@@ -125,8 +125,6 @@ pip install -r requirements.txt
 pip install openpyxl
 ```
 
-*(Catatan: Anda juga dapat menambahkan baris `openpyxl` ke dalam `backend/requirements.txt` agar terinstal otomatis dalam satu perintah).*
-
 ## 4. Cara Menjalankan Aplikasi
 
 1. Pastikan terminal berada di dalam direktori `backend` dengan `(venv)` aktif.
