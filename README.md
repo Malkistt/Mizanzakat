@@ -130,8 +130,9 @@ pip install openpyxl
 1. Pastikan terminal berada di dalam direktori `backend` dengan `(venv)` aktif.
 2. Jalankan server FastAPI menggunakan Uvicorn:
    ```bash
-   uvicorn app.main:app --reload --port 8000
+   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
    ```
+   (Alternatif: `uvicorn app.main:app --reload --port 8000`. Pada sebagian komputer Windows perintah `uvicorn` langsung diblokir kebijakan keamanan, sehingga `python -m uvicorn` lebih aman.)
 3. Buka peramban (*browser*) dan akses alamat berikut:
    * **Antarmuka Web Mizanzakat:** `http://127.0.0.1:8000`
    * **Dokumentasi Interaktif API (Swagger UI):** `http://127.0.0.1:8000/docs`
@@ -149,7 +150,7 @@ pip install openpyxl
    * **Disparate Impact Ratio (DIR):** Rasio $\min(\text{selection\_rate}) \div \max(\text{selection\_rate})$ (ambang minimum $\ge 0,80$).
 4. **Mitigasi Bias Terpisah (*Dual Debiasing Experiments*):**
    * **Reweighing (*Pre-processing*):** Menghitung bobot sampel $w(s,y) = \frac{P(S=s) \times P(Y=y)}{P(S=s, Y=y)}$ pada data latih tanpa mengubah label asli.
-   * **Exponentiated Gradient (*In-processing*):** Melatih ulang *Logistic Regression* secara iteratif di bawah kendala matematis (`DemographicParity` atau `EqualizedOdds` dengan `difference_bound=0.05`).
+   * **Exponentiated Gradient (*In-processing*):** Melatih ulang *Logistic Regression* secara iteratif di bawah kendala matematis (`DemographicParity` atau `EqualizedOdds` dengan `difference_bound=0.01`, `eps=0.005`, dan `max_iter=100`). Prediksi EG memakai `random_state=42` agar hasilnya tetap pada setiap pengujian.
 5. **Evaluasi & Keputusan Amil:**
    Kedua hasil mitigasi dibandingkan terhadap model awal pada data uji yang identik. Sistem memberikan rekomendasi model terbaik sebagai alat bantu pertimbangan, sementara penetapan akhir mustahik tetap berada di tangan amil zakat.
 
@@ -194,28 +195,28 @@ pip install openpyxl
       "sensitive_attribute": "lokasi",
       "reference_group": "Perkotaan",
       "monitored_group": "Perdesaan",
-      "recommended_method": "reweighing"
+      "recommended_method": "exponentiated_gradient"
     },
     "before_mitigation": {
-      "accuracy": 0.872,
-      "demographic_parity_diff": 0.142,
-      "equalized_odds_diff": 0.165,
-      "disparate_impact": 0.741,
+      "accuracy": 0.848,
+      "demographic_parity_diff": 0.1190,
+      "equalized_odds_diff": 0.2250,
+      "disparate_impact": 0.7620,
       "is_biased": true
     },
     "after_reweighing": {
-      "accuracy": 0.864,
-      "demographic_parity_diff": 0.041,
-      "equalized_odds_diff": 0.068,
-      "disparate_impact": 0.912,
-      "is_biased": false
+      "accuracy": 0.840,
+      "demographic_parity_diff": 0.1029,
+      "equalized_odds_diff": 0.1833,
+      "disparate_impact": 0.7874,
+      "is_biased": true
     },
     "after_eg": {
-      "accuracy": 0.856,
-      "demographic_parity_diff": 0.035,
-      "equalized_odds_diff": 0.072,
-      "disparate_impact": 0.925,
-      "is_biased": false
+      "accuracy": 0.872,
+      "demographic_parity_diff": 0.0392,
+      "equalized_odds_diff": 0.1236,
+      "disparate_impact": 0.9164,
+      "is_biased": true
     }
   }
   ```
@@ -230,8 +231,8 @@ pip install openpyxl
   {
     "penghasilan": 1500000,
     "jumlah_tanggungan": 4,
-    "pekerjaan": "Buruh Harian",
-    "kondisi_rumah": "Tidak Layak Huni",
+    "pekerjaan": "Pekerja Serabutan",
+    "kondisi_rumah": "Layak Huni",
     "lokasi": "Perdesaan"
   }
   ```
@@ -242,17 +243,17 @@ pip install openpyxl
     "input": {
       "penghasilan": 1500000,
       "jumlah_tanggungan": 4,
-      "pekerjaan": "Buruh Harian",
-      "kondisi_rumah": "Tidak Layak Huni",
+      "pekerjaan": "Pekerja Serabutan",
+      "kondisi_rumah": "Layak Huni",
       "lokasi": "Perdesaan"
     },
     "prediction_before_mitigation": "Tidak Layak",
-    "probability_before_mitigation": 0.4612,
-    "prediction_after_reweighing": "Layak",
-    "probability_after_reweighing": 0.5489,
-    "prediction_after_eg": "Layak",
-    "probability_after_eg": 0.531,
-    "decision_changed": true
+    "probability_before_mitigation": 0.012,
+    "prediction_after_reweighing": "Tidak Layak",
+    "probability_after_reweighing": 0.010,
+    "prediction_after_eg": "Tidak Layak",
+    "probability_after_eg": 0.000,
+    "decision_changed": false
   }
   ```
 
