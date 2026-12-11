@@ -117,12 +117,11 @@ Aktifkan *virtual environment*:
 
 ### Langkah 3: Instal Dependensi dari `requirements.txt`
 
-Instal seluruh paket yang terdaftar pada `requirements.txt` beserta `openpyxl` untuk dukungan pembacaan berkas Excel (`.xlsx`):
+Instal seluruh paket yang terdaftar pada `requirements.txt`:
 
 ```bash
 pip install --upgrade pip
 pip install -r requirements.txt
-pip install openpyxl
 ```
 
 ## 4. Cara Menjalankan Aplikasi
