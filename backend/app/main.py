@@ -41,6 +41,17 @@ def health():
     }
 
 
-FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend" / "Mizanzakat"
-if FRONTEND_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+FRONTEND_CANDIDATES = [
+    BACKEND_DIR / "frontend" / "Mizanzakat",
+    BACKEND_DIR / "frontend",
+    ROOT_DIR / "frontend" / "Mizanzakat",
+    ROOT_DIR / "frontend",
+]
+
+for frontend_path in FRONTEND_CANDIDATES:
+    if frontend_path.is_dir() and (frontend_path / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=str(frontend_path), html=True), name="frontend")
+        break

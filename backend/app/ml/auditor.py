@@ -74,9 +74,9 @@ def evaluate_fairness(
         }
 
     # Sesuai Bab 3.4 Proposal: Disparate Impact Ratio = min(selection_rate) / max(selection_rate)
-    rates = [v["selection_rate"] for v in group_breakdown.values()]
-    min_rate = min(rates) if rates else 0.0
-    max_rate = max(rates) if rates else 0.0
+    raw_rates = metric_frame.by_group["selection_rate"].astype(float).tolist()
+    min_rate = min(raw_rates) if raw_rates else 0.0
+    max_rate = max(raw_rates) if raw_rates else 0.0
     disparate_impact = round(min_rate / max_rate, 4) if max_rate > 0 else 0.0
 
     tpr_diff = round(float(max(tprs) - min(tprs)), 4) if tprs else 0.0
