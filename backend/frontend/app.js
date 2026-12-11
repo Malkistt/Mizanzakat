@@ -86,8 +86,8 @@ const V={
     <option value="kondisi_rumah" ${S.sensitive_col==='kondisi_rumah'?'selected':''}>kondisi_rumah</option>
   </select></div>
   <div class="fld"><label for="sel-cons">Batasan Keadilan (Exp. Gradient)</label><select id="sel-cons">
-    <option value="demographic_parity" ${S.constraint_type==='demographic_parity'?'selected':''}>Demographic Parity (bound=0.05)</option>
-    <option value="equalized_odds" ${S.constraint_type==='equalized_odds'?'selected':''}>Equalized Odds (bound=0.05)</option>
+    <option value="demographic_parity" ${S.constraint_type==='demographic_parity'?'selected':''}>Demographic Parity (bound=0.01)</option>
+    <option value="equalized_odds" ${S.constraint_type==='equalized_odds'?'selected':''}>Equalized Odds (bound=0.01)</option>
   </select></div>
 </div>
 <p class="s" style="margin:12px 0 0">Ambang audit standar: <code>DP Diff &le; 0,10</code>, <code>EO Diff &le; 0,10</code>, dan <code>Disparate Impact &ge; 0,80</code>.</p>
@@ -158,7 +158,7 @@ ${gl([3,4])}${nav(3,nxt(5,'Lanjut: Mitigasi'))}`;
     <table>
       <tr><td>Estimator Dasar</td><td><code>LogisticRegression</code></td></tr>
       <tr><td>Fairness Constraint</td><td><code>${esc(CONSTRAINT_LABEL[ds.constraint_type]||ds.constraint_type)}</code></td></tr>
-      <tr><td>Toleransi Selisih</td><td><code>difference_bound=0.05</code>, <code>eps=0.02</code></td></tr>
+      <tr><td>Toleransi Selisih</td><td><code>difference_bound=0.01</code>, <code>eps=0.005</code></td></tr>
       <tr><td>Prediktor Aktif</td><td><b>${N(md.eg_active_predictors??0)}</b> estimator terbobot</td></tr>
     </table>
     <p class="lbl" style="margin-top:16px">Disparate Impact: <b>${f(diA,3)} → ${f(diEG,3)}</b> · DP Diff: <b>${f(R.after_eg.demographic_parity_diff,4)}</b></p>
@@ -295,11 +295,11 @@ function guide(k){
     bx('Arti simbol','TP: label 1, prediksi 1. FN: label 1, prediksi 0. FP: label 0, prediksi 1. TN: label 0, prediksi 0.'),
     bx('Perlu diperhatikan','Equalized Odds memastikan baik calon yang memang layak maupun yang tidak layak diperlakukan setara antarkelompok.','g')]],
   5:['Bagaimana Reweighing & Exponentiated Gradient bekerja?','Kedua metode dijalankan secara terpisah pada data latih dan diuji pada data uji yang identik.',
-   'Reweighing: w(s,y) = (P(S=s) × P(Y=y)) ÷ P(S=s, Y=y)\nExp. Gradient: min error(h) s.t. constraint <= 0.05',
+   'Reweighing: w(s,y) = (P(S=s) × P(Y=y)) ÷ P(S=s, Y=y)\nExp. Gradient: min error(h) s.t. constraint <= 0.01',
    [rwMon1 && rwRef1
      ? bx('Bobot Reweighing pada data latih Anda',`${esc(mon)}–Layak = ${f(rwMon1.weight,3)} · ${esc(ref)}–Layak = ${f(rwRef1.weight,3)}<br>${esc(mon)}–Tidak layak = ${f(rwMon0?.weight,3)} · ${esc(ref)}–Tidak layak = ${f(rwRef0?.weight,3)}`)
      : bx('Bobot Reweighing','Dihitung proporsional berdasarkan frekuensi kelompok dan label pada data latih.'),
-    bx('Ringkasan Exponentiated Gradient',`Estimator dasar: LogisticRegression(max_iter=1000, random_state=42).<br>Batasan: ${esc(CONSTRAINT_LABEL[ds.constraint_type]||ds.constraint_type)} (difference_bound=0.05, eps=0.02).<br>Jumlah prediktor aktif terbobot: ${N(R.mitigation_details.eg_active_predictors??0)}.`),
+    bx('Ringkasan Exponentiated Gradient',`Estimator dasar: LogisticRegression(max_iter=1000, random_state=42).<br>Batasan: ${esc(CONSTRAINT_LABEL[ds.constraint_type]||ds.constraint_type)} (difference_bound=0.01, eps=0.005).<br>Jumlah prediktor aktif terbobot: ${N(R.mitigation_details.eg_active_predictors??0)}.`),
     bx('Data yang digunakan','Seluruh proses debiasing hanya menggunakan data latih (`X_train`, `y_train`, `s_train`), tidak menyentuh data uji (`X_test`).','g')]],
   6:['Apa arti Disparate Impact Ratio?','Sesuai rancangan sistem, Disparate Impact membagi selection rate kelompok terendah dengan selection rate kelompok tertinggi.',
    'DIR = min(selection_rate) ÷ max(selection_rate)\nRasio ideal = 1,00 (ambang audit >= 0,80)',

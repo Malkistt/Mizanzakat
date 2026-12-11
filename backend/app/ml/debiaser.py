@@ -68,22 +68,26 @@ def train_debiased_model(
         return preprocessor, base_estimator, mitigation_details
 
     if constraint_type == "equalized_odds":
-        constraint = EqualizedOdds(difference_bound=0.05)
+        constraint = EqualizedOdds(difference_bound=0.01)
     else:
-        constraint = DemographicParity(difference_bound=0.05)
+        constraint = DemographicParity(difference_bound=0.01)
 
     mitigator = ExponentiatedGradient(
         estimator=base_estimator,
         constraints=constraint,
-        eps=0.02,
+        eps=0.005,
+        max_iter=100,
     )
     mitigator.fit(X_train_transformed, y_train, sensitive_features=sensitive_train)
-    if hasattr(mitigator, "predictors_"):
-        mitigation_details["eg_active_predictors"] = int(len(mitigator.predictors_))
+
+    if hasattr(mitigator, "weights_"):
+        mitigation_details["eg_active_predictors"] = int((mitigator.weights_ > 0).sum())
 
     return preprocessor, mitigator, mitigation_details
 
 
 def predict_debiased(preprocessor, mitigator, X: pd.DataFrame):
     X_transformed = preprocessor.transform(X)
+    if isinstance(mitigator, ExponentiatedGradient):
+        return mitigator.predict(X_transformed, random_state=42)
     return mitigator.predict(X_transformed)
